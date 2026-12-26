@@ -164,7 +164,7 @@ function toast(text) {
 function draw(v, now) {
   requestAnimationFrame(t => draw(v, t));
   if (v.mode === 'hidden' || !feed) return;
-  if (now - (v.lastDrawAt || 0) < 78) return;
+  if (now - (v.lastDrawAt || 0) < 50) return;
   v.lastDrawAt = now;
   const vid = feed.video;
   if (vid.videoWidth) {
@@ -185,12 +185,16 @@ function draw(v, now) {
     if (!player) v.box = null;
   }
   const pulse = v.mode === 'lobby' && ui.lockedAt ? Math.max(0, 1 - (now - ui.lockedAt) / 900) : 0;
-  const renderKey = `${feed.frameSeq}:${ui.phase}:${ui.side}:${ui.held ? 1 : 0}:${(ui.progress * 20) | 0}:${v.mode}:${ui.op}`;
+  const renderKey = `${feed.frameSeq}:${ui.phase}:${ui.side}:${ui.held ? 1 : 0}:${(ui.progress * 20) | 0}:${v.mode}:${ui.op}:${feed.poses.length}`;
   if (renderKey !== v.lastRenderKey || pulse > 0) {
     v.lastRenderKey = renderKey;
     const ctx = v.ctx;
     ctx.clearRect(0, 0, v.canvas.width, v.canvas.height);
     if (v.mode === 'lobby') {
+      // Dim dashed outlines on exhibition passersby so visitors clearly see only the active player is locked
+      for (let i = 0; i < feed.poses.length; i++) {
+        if (i !== ui.op) drawOverlay(ctx, feed.poses[i], { side: 0, vert: 0, held: false }, { clear: false, ghost: true });
+      }
       drawOverlay(ctx, player, { side: ui.side, vert: ui.vert, held: ui.held }, { clear: false });
       drawBodyFrame(ctx, v.box, ui.phase, ui.progress, pulse);
     } else {
@@ -243,9 +247,9 @@ const api = {
     if (feed) { feed.start(); return; }
     view = createView(cfg);
     feed = new VisionFeed({
-      model: cfg.model || 'lite', delegate: 'CPU', numPoses: cfg.numPoses || 1, maxFps: cfg.maxFps || 12, video: view.video,
-      width: cfg.width || 320, height: cfg.height || 240, fps: 16,
-      focus: cfg.focusCrop === true,   // off by default: the web model jumps off the hands on a crop (measured)
+      model: cfg.model || 'auto', delegate: 'CPU', numPoses: cfg.numPoses || 3, adaptive: true, maxFps: cfg.maxFps || 20, video: view.video,
+      width: cfg.width || 640, height: cfg.height || 360, fps: 24,
+      focus: cfg.focusCrop === true,   // off by default: full-frame + numPoses=3 lets OperatorTracker track crowds cleanly
     });
     window.DroneVisionFeed = feed; // for debugging from the console
     const ok = await feed.start();

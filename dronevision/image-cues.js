@@ -18,13 +18,13 @@
 // more exposure where the browser allows it (vision-feed.js).
 
 const TW = 64, TH = 48;          // tiny analysis image
-const MAX_SIDE = 256;            // matches 256 px pose model input directly
+const MAX_SIDE = 320;            // crisp multi-person pose input for exhibition crowds
 const LIFT_GAMMA = 0.5;
 const PROBE_AFTER = 6;           // frames without anyone before trying the other curve
 const RELAX_FRAMES = 45;         // well-lit player this long -> drop the lift again
-// Reading pixels back from the GPU (getImageData) stalls the pipeline: sample infrequently.
-const ANALYSE_EVERY = 24;
-const CROWD_HOLD = 30;
+// Sample the 64x48 thumbnail frequently so clothing-color signatures lock within ~0.5s
+const ANALYSE_EVERY = 4;
+const CROWD_HOLD = 45;
 
 export class FrameCues {
   /** @param makeCanvas (w, h) => OffscreenCanvas | HTMLCanvasElement */
@@ -59,7 +59,7 @@ export class FrameCues {
    * @param adaptive  true = adaptive shadow lift on
    */
   prepare(src, sx, sy, sw, sh, adaptive) {
-    this.fresh = this.frame % ANALYSE_EVERY === 0 || this.frame <= this.crowdUntil || !this.px;
+    this.fresh = this.frame < 30 || this.frame % ANALYSE_EVERY === 0 || this.frame <= this.crowdUntil || !this.px;
     this.frame++;
     if (this.fresh) {
       this.tctx.drawImage(src, sx, sy, sw, sh, 0, 0, TW, TH);

@@ -61,9 +61,9 @@ export class VisionFeed {
    */
   constructor(o = {}) {
     this.opts = {
-      model: 'lite', delegate: 'CPU', numPoses: 1, adaptive: false, worker: 'auto', maxFps: 12,
+      model: 'auto', delegate: 'CPU', numPoses: 3, adaptive: true, worker: 'auto', maxFps: 20,
       focus: false, exposure: true, cameraControl: false,
-      width: 320, height: 240, fps: 16,
+      width: 640, height: 360, fps: 24,
       assetsBase: new URL('../vendor/', import.meta.url).href,
       ...o,
     };
@@ -397,7 +397,7 @@ export class VisionFeed {
       // ship only the region the model should look at, never more than 320 px on its long side
       const sx = roi ? roi.x * w : 0, sy = roi ? roi.y * h : 0;
       const sw = roi ? roi.w * w : w, sh = roi ? roi.h * h : h;
-      const k = Math.min(1, 256 / Math.max(sw, sh));
+      const k = Math.min(1, 320 / Math.max(sw, sh));
       const bitmap = await createImageBitmap(v, Math.round(sx), Math.round(sy), Math.round(sw), Math.round(sh),
         k < 1 ? { resizeWidth: Math.round(sw * k), resizeHeight: Math.round(sh * k), resizeQuality: 'low' } : undefined);
       if (token !== this._loopToken || !this.detector) { bitmap.close(); return; }
@@ -518,10 +518,10 @@ export class VisionFeed {
   _adapt(now) {
     if (!this.opts.adaptive || !this.detector || this.detector.model === 'lite') return;
     if (now - this._startedAt < 3000) return;
-    // as the PC app: slow AND the model itself is slow (a slow camera alone is not the model's fault)
-    if (this.stats.fps > 0 && this.stats.fps < 18 && this.stats.inferMs > 40) {
+    // Drop from full -> lite automatically if a weaker laptop or heavy crowd slows inference below ~13 fps
+    if (this.stats.fps > 0 && this.stats.fps < 13 && this.stats.inferMs > 72) {
       if (!this._slowSince) this._slowSince = now;
-      if (now - this._slowSince > 5000 && !this._swapping) {
+      if (now - this._slowSince > 3500 && !this._swapping) {
         this._swapping = true;
         const next = this.detector.model === 'heavy' ? 'full' : 'lite';
         console.info(`[dronevision] ${this.stats.fps.toFixed(1)} fps: switching to ${next} model`);
